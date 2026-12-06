@@ -80,13 +80,20 @@ App 由配對 Boot 啟動。App 的 HEX／BIN 僅涵蓋 App 區域，Boot 使用
 ## Boot 診斷 Log
 
 - 在 e² studio 建置並下載本工程的 `Debug/Sample_Project_RA6M3_ISP_Boot_loader_Xmodem.elf`。
-- SCI7 在 ISP 初始化前輸出 `RA6 XBOOT | Xmodem Boot`，並在 START 回覆完成後輸出 `XSTART`。
-- 每次 128-byte Flash program 成功後輸出 `RA6 PAGE`、頁號、地址、耗時與 Device UART 計數。此記錄位於該區塊 ACK 之前。
+- `src/isp_project_config.h` 的 `RA6M3_BOOT_LOG_ENABLE` 預設為 `0`，關閉 Boot 開機、START、逐頁與錯誤文字。設為 `1` 並重新建置此工程即可啟用診斷。
+- 啟用 Boot Log 時，SCI7 在 ISP 初始化前輸出 `RA6 XBOOT | Xmodem Boot`，並在 START 回覆完成後輸出 `XSTART`。
+- 啟用 Boot Log 時，每次 128-byte Flash program 成功後輸出 `RA6 PAGE`、頁號、地址、耗時與 Device UART 計數，然後才回覆該區塊 ACK。
 - 串流中止與 Flash 失敗保留首次診斷內容。Log 失敗不會重試 Flash 或改變協定結果。
-- 開機標記包含 `faci=atomic1`。Code Flash 指令送出期間保存中斷狀態，在 D0 之後、等待完成之前還原。
+- 啟用時的開機標記包含 `faci=atomic1`。Log 開關保留 FACI 對策、CRC、協定回覆與重置條件。
+- Code Flash 指令送出期間保存中斷狀態，在 D0 之後、等待完成之前還原。
 - `FLASH_CMD` 記錄首次觀察到錯誤的階段：0 指令前、1 E8、2 字數、3 資料、4 D0、5 等待完成。內容包含 FCMDR 與 FSADDR。`FLASH_CURSOR` 記錄驅動程式的來源、目的地址與剩餘字數。
 - 階段 255 表示只有最後的錯誤檢查捕捉到異常，未觀察到較早的指令階段。
 - 逐頁文字會增加更新時間。Boot 的週期 ALIVE 與 terminal reset 指令維持關閉。
+Log 或 LED 失敗各自保留錯誤狀態。
+初始化失敗不會顯示 ISP ready。
+
+未知結果先保留 Tool Log 與 JSON／HTML report，再以唯讀 Discover／metadata readback 確認狀態。
+未確認的 END／EOT 不會授權自動重寫。
 
 ## 封包格式
 
@@ -200,7 +207,7 @@ App／Transfer 不注入 erase／program callback。
 - Standalone Transfer 以 command `0x24` 與 RAM sink 執行 PING／ECHO／counters 及 CRC128 串流。不需要 App BIN，也不擦寫 Flash。
 - 配對 Boot／App 支援正式 App，以及 64、128、256、512、1024、1952 KiB 更新映像。
 - 完成條件包含 END／EOT 回覆、完整映像 CRC、APP_READY 與全部 256-byte installed metadata。
-- 目前 Boot 在每個成功的 128-byte page 後輸出 Log。公開耗時包含文字輸出，並標示 Boot 量測設定。
+- `RA6M3_BOOT_LOG_ENABLE` 控制 Boot 文字，預設為 `0`。目前耗時表使用關閉 Boot Log 的設定，逐頁 Log 開啟的量測另外保留。
 - Host counter assessment 維持 `UNAVAILABLE`。Bridge UART counters 與 Device lifetime snapshot 保留各自的計數範圍。
 - [更新耗時與來源報告](https://released.github.io/slide_boot_loader_for_RA6/experiments.html#ra6m3-xmodem-update-measurements)。
 - 來源碼：[Transfer](https://github.com/released/Sample_Project_RA6M3_Xmodem_Transfer)／[Boot](https://github.com/released/Sample_Project_RA6M3_ISP_Boot_loader_Xmodem)／[App](https://github.com/released/Sample_Project_RA6M3_ISP_Boot_loader_Xmodem_app)。

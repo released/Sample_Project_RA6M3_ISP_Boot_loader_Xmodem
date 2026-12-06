@@ -127,6 +127,7 @@ static void CaptureXmodemDiagnostic(void)
     g_xdiag.valid = 1U;
 }
 
+#if RA6M3_BOOT_LOG_ENABLE
 static const char *XmodemDiagnosticReasonName(unsigned char reason)
 {
     switch (reason)
@@ -153,9 +154,11 @@ static const char *XmodemDiagnosticReasonName(unsigned char reason)
         return "UNCLASSIFIED";
     }
 }
+#endif
 
 static void XmodemDiagnosticPoll(void)
 {
+#if RA6M3_BOOT_LOG_ENABLE
     unsigned char bytes[ISP_DIAGNOSTIC_BYTES];
     int ret;
 
@@ -198,6 +201,7 @@ static void XmodemDiagnosticPoll(void)
     {
         g_xdiag.log_failed = 1U;
     }
+#endif
 }
 
 static unsigned short IspTick(void)
@@ -373,7 +377,9 @@ void IspProjectPoll(void)
     unsigned char byte;
     unsigned short length;
     unsigned short budget;
+#if RA6M3_BOOT_LOG_ENABLE
     int ret;
+#endif
 
     if (!g_initialized)
     {
@@ -487,12 +493,14 @@ void IspProjectPoll(void)
                 g_device.action == ISP_ACTION_STREAM_TEST))
             {
                 IspXmodemInit(&g_x, g_device.image_size, IspTick());
+#if RA6M3_BOOT_LOG_ENABLE
                 /* START was acknowledged before independent diagnostic text. */
                 ret = tiny_printf("RA6 XSTART bytes=%lu page=128\r\n", g_device.image_size);
                 if (ret < 1)
                 {
                     g_xdiag.log_failed = 1U;
                 }
+#endif
                 g_streaming = 1U;
 #if !defined(ISP_DEVICE_BOOT)
                 g_sink_crc = 0xFFFFFFFFUL;

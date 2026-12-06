@@ -104,7 +104,7 @@ void loop(void)
     {
         LED_Toggle();
     }
-    if (RA6M3_LOG_ENABLE && timer_period_1000ms && !g_AppStatus.log_error)
+    if (RA6M3_BOOT_LOG_ENABLE && RA6M3_LOG_ENABLE && timer_period_1000ms && !g_AppStatus.log_error)
     {
         ret = tiny_printf("ALIVE tick=%lu ms | LED command=%u error=%u\r\n", get_tick(),
                           (unsigned int)flag_gpio, (unsigned int)g_AppStatus.led_error);
@@ -140,24 +140,26 @@ void hardware_init(void)
         return;
     }
     g_AppStatus.initialized = 1U;
+#if RA6M3_BOOT_LOG_ENABLE
     /* Independent diagnostic identity is visible before ISP/installed-image checks. */
     ret = tiny_printf("RA6 XBOOT | Xmodem Boot | SCI7 115200 TX=P613 J23-2 | page=128 faci=atomic1\r\n");
     if (ret < 1)
     {
         g_AppStatus.log_error = 1U;
     }
+#endif
     IspProjectInit();
     if (!IspProjectReady())
     {
         g_AppStatus.initialized = 0U;
         g_AppStatus.init_error = 1U;
-        if (RA6M3_LOG_ENABLE)
+        if (RA6M3_BOOT_LOG_ENABLE && RA6M3_LOG_ENABLE)
         {
             (void)tiny_printf("ISP initialization failed; check FSP/link configuration\r\n");
         }
         return;
     }
-    if (RA6M3_LOG_ENABLE)
+    if (RA6M3_BOOT_LOG_ENABLE && RA6M3_LOG_ENABLE)
     {
         ret = tiny_printf("RA6M3 serial ISP ready | SCI7 Log 115200 8-N-1\r\n");
         if (ret >= 1)

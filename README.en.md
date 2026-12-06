@@ -37,9 +37,29 @@ SCI7 Log uses a separate 3.3-V-compatible USB-UART adapter on J23; it is indepen
 - Reset first executes `__wrap_SystemInit()` from Boot Flash.
 - `Ra6m3BootCopyWords()` loads the FSP RAM-code section before `SystemInit()` initializes C data. This copy uses no uninitialized state or libc helpers.
 - FSP then continues its normal startup. Flash-busy IRQ handlers and their complete execution chain remain in RAM. App and Transfer keep their normal FSP startup.
-- The normal Boot build audits the linked startup order. SCI7 provides startup and per-page diagnostic Log.
+- The normal Boot build audits the linked startup order. `RA6M3_BOOT_LOG_ENABLE` controls SCI7 startup and per-page diagnostic text.
 - Boot releases its MSP/PSP stack monitors before switching to the App stack.
 - The App's FSP `SystemInit()` installs and enables its own stack-monitor bounds.
+
+## Boot diagnostic Log
+
+- Build and download this project's `Debug/Sample_Project_RA6M3_ISP_Boot_loader_Xmodem.elf` in e² studio.
+- `RA6M3_BOOT_LOG_ENABLE` in `src/isp_project_config.h` defaults to `0`: Boot startup, START, page and failure text are disabled. Set it to `1` and rebuild this project to enable diagnostics.
+- With Boot Log enabled, SCI7 prints `RA6 XBOOT | Xmodem Boot` before ISP initialization and `XSTART` after START acknowledgement.
+- With Boot Log enabled, each successful 128-byte Flash program prints `RA6 PAGE`, its number, address, duration and Device UART counters before its block ACK.
+- Abort and Flash failures retain their first diagnostic context. Log failure does not retry Flash or change the protocol result.
+- The enabled startup marker includes `faci=atomic1`. The Log switch leaves FACI protection, CRC, protocol replies and reset gates unchanged.
+- Code Flash command issuance saves the interrupt state and restores it after D0, before the completion wait.
+- `FLASH_CMD` records the first observed error stage: 0 before the command, 1 E8, 2 word count, 3 data, 4 D0, or 5 completion. It includes FCMDR and FSADDR; `FLASH_CURSOR` records the driver's source, destination and remaining words.
+- Stage 255 means only the final error checker captured the fault; no earlier command stage was observed.
+- Per-page text increases update time. Periodic ALIVE and terminal reset commands remain disabled in Boot.
+
+## Data UART startup
+
+- `IspProjectInit()` opens SCI8 through `Ra6m3BusInit()` before the installed-image CRC check.
+- FSP establishes the TX idle-high state before the size-dependent validation. RX interrupts only queue bytes until protocol initialization is complete.
+- A failed UART initialization leaves ISP unavailable and returns before image validation, Flash operations or a reset request.
+- The complete-reply reset gate, image validation and App-ready criteria remain unchanged.
 
 ## Role and startup flow
 
@@ -49,31 +69,13 @@ SCI7 Log uses a separate 3.3-V-compatible USB-UART adapter on J23; it is indepen
 - Boot and App must retain matching image and IRQ contracts.
 - [Board-evidence scope, timings and result limits](https://released.github.io/slide_boot_loader_for_RA6/experiments.html#ra6m3-xmodem-update-measurements).
 
-## Data UART startup
-
-- `IspProjectInit()` opens SCI8 through `Ra6m3BusInit()` before the installed-image CRC check.
-- FSP establishes the TX idle-high state before the size-dependent validation. RX interrupts only queue bytes until protocol initialization is complete.
-- A failed UART initialization leaves ISP unavailable and returns before image validation, Flash operations or a reset request.
-- The complete-reply reset gate, image validation and App-ready criteria remain unchanged.
-
-## Boot diagnostic Log
-
-- Build and download this project's `Debug/Sample_Project_RA6M3_ISP_Boot_loader_Xmodem.elf` in e² studio.
-- SCI7 prints `RA6 XBOOT | Xmodem Boot` before ISP initialization and `XSTART` after START acknowledgement.
-- Each successful 128-byte Flash program prints `RA6 PAGE`, its number, address, duration and Device UART counters. This record precedes its block ACK.
-- Abort and Flash failures retain their first diagnostic context. Log failure does not retry Flash or change the protocol result.
-- The startup marker includes `faci=atomic1`. Code Flash command issuance saves the interrupt state and restores it after D0, before the completion wait.
-- `FLASH_CMD` records the first observed error stage: 0 before the command, 1 E8, 2 word count, 3 data, 4 D0, or 5 completion. It includes FCMDR and FSADDR; `FLASH_CURSOR` records the driver's source, destination and remaining words.
-- Stage 255 means only the final error checker captured the fault; no earlier command stage was observed.
-- Per-page text increases update time. Periodic ALIVE and terminal reset commands remain disabled in Boot.
-
 ## XMODEM workflow
 
 - EK-RA6M3 v1 uses SCI8 for XMODEM-CRC128 data and independent SCI7 for Log.
 - Standalone Transfer uses command `0x24` with a RAM sink for PING/ECHO/counters and CRC128 streaming. It requires no App BIN and writes no Flash.
 - The paired Boot/App supports the formal App and 64, 128, 256, 512, 1024 and 1952 KiB update images.
 - Completion requires END/EOT acknowledgement, full-image CRC, APP_READY and all 256 installed metadata bytes.
-- The current Boot logs every successful 128-byte page. Published timings include this text output and identify the Boot profile.
+- `RA6M3_BOOT_LOG_ENABLE` controls Boot text and defaults to `0`. Current measurements use Boot Log disabled. Measurements with per-page Log enabled remain separately identified.
 - Host counter assessment remains `UNAVAILABLE`; Bridge UART counters and Device lifetime snapshots retain their separate scope.
 - [Update timings and source reports](https://released.github.io/slide_boot_loader_for_RA6/experiments.html#ra6m3-xmodem-update-measurements).
 - Source repositories: [Transfer](https://github.com/released/Sample_Project_RA6M3_Xmodem_Transfer) / [Boot](https://github.com/released/Sample_Project_RA6M3_ISP_Boot_loader_Xmodem) / [App](https://github.com/released/Sample_Project_RA6M3_ISP_Boot_loader_Xmodem_app).

@@ -10,4 +10,11 @@
 #define ISP_LINK_PARAMETER_1 (0UL)
 #define ISP_I2C_ADDRESS (32UL)
 #define RA6M3_LOG_ENABLE (0UL)
+/* Boot text only. Keep FACI protection and protocol behavior independent. */
+#ifndef RA6M3_BOOT_LOG_ENABLE
+#define RA6M3_BOOT_LOG_ENABLE (0UL)
+#endif
+#if (RA6M3_BOOT_LOG_ENABLE != 0UL) && (RA6M3_BOOT_LOG_ENABLE != 1UL)
+#error RA6M3_BOOT_LOG_ENABLE_must_be_0_or_1
+#endif
 #endif

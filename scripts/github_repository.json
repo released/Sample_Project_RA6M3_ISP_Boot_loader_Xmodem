@@ -3,7 +3,7 @@
   "visibility": "PUBLIC",
   "branch": "main",
   "publication_enabled": true,
-  "board_accepted_firmware_sha256": "6edd733a92f4e2057e8d699c0eaec8975bb79607dde8eaf8aa342bc37bb785cb",
+  "board_accepted_firmware_sha256": "5ea2af2228a73b55cd5e62af8ab0ff728995b58503a1bfd8be97e8b68dd90cae",
   "files": [
     ".api_xml",
     ".clangd",

@@ -134,6 +134,7 @@ static void CaptureFlashFailure(unsigned char operation, unsigned long address,
     g_flash_diagnostic.valid = 1U;
 }
 
+#if RA6M3_BOOT_LOG_ENABLE
 static const char *FlashResultName(unsigned long result)
 {
     switch ((fsp_err_t)result)
@@ -156,9 +157,11 @@ static const char *FlashResultName(unsigned long result)
             return "OTHER";
     }
 }
+#endif
 
 void Ra6m3FlashDiagnosticPoll(void)
 {
+#if RA6M3_BOOT_LOG_ENABLE
     const char *operation;
     const char *result_name;
     int ret;
@@ -239,15 +242,19 @@ void Ra6m3FlashDiagnosticPoll(void)
     {
         g_flash_diagnostic.log_failed = 1U;
     }
+#endif
 }
 
 /* Boot diagnostic foreground progress, after the Flash API leaves PE mode. */
 static unsigned long g_page_diagnostic_count;
 static unsigned char g_page_diagnostic_log_failed;
+#if RA6M3_BOOT_LOG_ENABLE
 static unsigned char g_page_diagnostic_uart[ISP_DIAGNOSTIC_BYTES];
+#endif
 
 static void PageDiagnosticComplete(unsigned long address, unsigned long started)
 {
+#if RA6M3_BOOT_LOG_ENABLE
     unsigned long completed;
     int ret;
 
@@ -267,12 +274,16 @@ static void PageDiagnosticComplete(unsigned long address, unsigned long started)
     {
         g_page_diagnostic_log_failed = 1U;
     }
+#else
+    (void)address;
+    (void)started;
+#endif
 }
 
 static unsigned char ProgramPage(void *context, unsigned long address, const unsigned char *bytes)
 {
     fsp_err_t result;
-    unsigned long started;
+    unsigned long started = 0UL;
 
     (void)context;
     if (!g_flash_ready || g_flash_fault || !g_session ||
@@ -287,7 +298,9 @@ static unsigned char ProgramPage(void *context, unsigned long address, const uns
     /* Active IRQ vectors, their complete code/constant closure and the FSP PE
      * chain live in RAM. Keep IIC/SCI/tick service running during Code Flash PE.
      */
+#if RA6M3_BOOT_LOG_ENABLE
     started = Ra6m3BoardMillis();
+#endif
     result = R_FLASH_HP_Write(&g_flash_ctrl, (uint32_t)(uintptr_t)bytes,
                               (uint32_t)address, RA6M3_IMAGE_WRITE_SIZE);
     if (result != FSP_SUCCESS)
